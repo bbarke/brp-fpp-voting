@@ -5,12 +5,37 @@
 
 <?php
 $path = "/home/fpp/media/plugins/brp-fpp-voting";
+$pidFile = "/home/fpp/media/logs/brp-vote-service.pid";
 
 function tailFile($filepath, $lines = 1) {
     return trim(implode("", array_slice(file($filepath), -$lines)));
 }
 
+// The live voting-service.py pid from the pidfile the service writes on
+// startup, or 0 when there is no live process behind it. intval() makes the
+// result safe to embed in a shell command.
+function servicePid() {
+    global $pidFile;
+    if (!is_readable($pidFile)) {
+        return 0;
+    }
+    $pid = intval(trim((string)file_get_contents($pidFile)));
+    if ($pid <= 0) {
+        return 0;
+    }
+    // Confirm the pid really is the voting service and not a recycled one
+    $cmdline = @file_get_contents("/proc/$pid/cmdline");
+    if ($cmdline === false || strpos($cmdline, 'vote-service.py') === false) {
+        return 0;
+    }
+    return $pid;
+}
+
 function isServiceRunning() {
+    if (servicePid() > 0) {
+        return true;
+    }
+    // Fallback for a service started before the pidfile existed
     $exists = false;
     exec("ps -ax | grep -i vote-service.py  | grep -v grep", $pids);
     if (count($pids) > 0) {
@@ -19,22 +44,42 @@ function isServiceRunning() {
     return $exists;
 }
 
+// Keys are issued by the voting server; allow printable non-space ASCII and
+// still pass everything through escapeshellarg() so no shell metacharacter
+// can ever reach the command line.
+function isValidPrivateKey($key) {
+    return is_string($key) && $key !== '' && preg_match('/^[!-~]+$/', $key) === 1;
+}
+
 function startService() {
     global $path;
 
     $privateKey = ReadSettingFromFile('privateKey', 'brp-voting');
+    if (!isValidPrivateKey($privateKey)) {
+        error_log('brp-fpp-voting: not starting the service, private key is missing or invalid');
+        return;
+    }
     WriteSettingToFile("publicApiKey", "false", "brp-voting");
-    shell_exec("/usr/bin/python3 $path/scripts/vote-service.py $privateKey > /dev/null &");
+    $script = escapeshellarg($path . '/scripts/vote-service.py');
+    $key = escapeshellarg($privateKey);
+    shell_exec("/usr/bin/python3 $script $key > /dev/null 2>&1 &");
 }
 
 function killService() {
-    shell_exec("kill $(ps aux | grep 'vote-service.py' | grep -v grep | awk '{print $2}')");
+    // Kill exactly the process named by the pidfile - never ps-grep, which
+    // can match an unrelated process.
+    $pid = servicePid();
+    if ($pid > 0) {
+        shell_exec("kill " . $pid);
+    } else {
+        error_log('brp-fpp-voting: no live voting service found in ' . $pidFile);
+    }
     WriteSettingToFile("restartPlugin", "false", "brp-voting");
 }
 
 function saveKey($key) {
     global $path;
-    shell_exec("echo 'key: $key' > $path/key.txt");
+    file_put_contents($path . '/key.txt', 'key: ' . $key);
 }
 
 if (isset($_POST['startService'])) {
@@ -46,12 +91,19 @@ if (isset($_POST['killService'])) {
 }
 
 if (isset($_POST['generateNewKey'])) {
-    shell_exec("/usr/bin/python3 $path/scripts/vote-service.py newPrivateKey > /dev/null");
+    $script = escapeshellarg($path . '/scripts/vote-service.py');
+    shell_exec("/usr/bin/python3 $script newPrivateKey > /dev/null");
 }
 
 if (isset($_POST['loadSettings'])) {
     $privateKey = ReadSettingFromFile('privateKey', 'brp-voting');
-    shell_exec("/usr/bin/python3 $path/scripts/vote-service.py loadSettings $privateKey > /dev/null");
+    if (isValidPrivateKey($privateKey)) {
+        $script = escapeshellarg($path . '/scripts/vote-service.py');
+        $key = escapeshellarg($privateKey);
+        shell_exec("/usr/bin/python3 $script loadSettings $key > /dev/null");
+    } else {
+        error_log('brp-fpp-voting: not loading settings, private key is missing or invalid');
+    }
 }
 
 ?>
@@ -430,15 +482,6 @@ if (isset($_POST['loadSettings'])) {
             </form>
         </div>
     </table>
-    <hr>
-    <div>
-        <p>Please help support the upkeep and cost of the server along with other projects we are working on!</p>
-        <form action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
-            <input type="hidden" name="cmd" value="_s-xclick" />
-            <input type="hidden" name="hosted_button_id" value="PZJGWXKBQFFHG" />
-            <button type="submit" class="buttons" name="submit">Donate with PayPal</button>
-        </form>
-    </div>
     <hr>
     <h2>Settings</h2>
     <div id="loadingSettingsIndicator">Loading... <i class="fas fa-circle-notch fa-spin"></i></div>

@@ -16,7 +16,7 @@ from mutagen.easyid3 import EasyID3
 # urlBase = 'http://192.168.7.52:8092'
 urlBase = 'https://barkersrandomprojects.com/api'
 
-plugin_version = '21'
+plugin_version = '22'
 
 logging.basicConfig(level=logging.INFO, filename='/home/fpp/media/logs/vote.log', filemode='w', format='%(name)s - %(levelname)s - %(message)s')
 private_key = ''
@@ -794,6 +794,16 @@ if argument == 'newPrivateKey':
 private_key = argument
 
 logging.info("Private key: {}".format(private_key))
+
+# Write a pidfile so vote.php can stop exactly this process instead of
+# grepping ps output for it.
+pid_file = '/home/fpp/media/logs/brp-vote-service.pid'
+try:
+    with open(pid_file, 'w') as f:
+        f.write(str(os.getpid()))
+except OSError as e:
+    logging.warning('Could not write pid file {}: {}'.format(pid_file, e))
+
 load_song_tries = 0
 
 logging.debug('looping')
