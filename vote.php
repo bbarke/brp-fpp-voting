@@ -421,7 +421,7 @@ if (isset($_POST['loadSettings'])) {
 
                 } else {
                     print("<tr id='startServiceSection'>");
-                    print("<td style='color:darkred;font-weight:bold;'>Service is not running!</td>");
+                    print("<td class='text-danger fw-bold'>Service is not running!</td>");
                     print('<td><input id="startSvcBtn" class="buttons" name="startService" type="submit" value="Start Service"/></td>');
                     print("</tr>");
 
@@ -436,13 +436,13 @@ if (isset($_POST['loadSettings'])) {
         <form action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
             <input type="hidden" name="cmd" value="_s-xclick" />
             <input type="hidden" name="hosted_button_id" value="PZJGWXKBQFFHG" />
-            <input type="image" src="https://www.paypalobjects.com/en_US/i/btn/btn_donate_SM.gif" border="0" name="submit" alt="Donate with PayPal button" />
+            <button type="submit" class="buttons" name="submit">Donate with PayPal</button>
         </form>
     </div>
     <hr>
     <h2>Settings</h2>
     <div id="loadingSettingsIndicator">Loading... <i class="fas fa-circle-notch fa-spin"></i></div>
-    <h2 style='color:darkred;font-weight:bold; display: none;' id="indicateRestart">Please stop and then start the plugin for all of the settings to take effect</h2>
+    <h2 class='text-danger fw-bold' style='display: none;' id="indicateRestart">Please stop and then start the plugin for all of the settings to take effect</h2>
     <table id="settingsTable">
         <tr>
             <td>Header Message <i class="fa fa-info-circle" data-bs-toggle="tooltip" data-bs-html="true" data-bs-placement="right" data-bs-title="Sets the message voters will see at the top of the page while a playlist is playing"></i></td>
