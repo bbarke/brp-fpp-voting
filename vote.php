@@ -5,7 +5,7 @@
 
 <?php
 $path = "/home/fpp/media/plugins/brp-fpp-voting";
-$pidFile = "/home/fpp/media/logs/brp-vote-service.pid";
+$pidFile = $path . "/brp-vote-service.pid"; // lives with the plugin files, not in the rotated FPP log dir
 
 function tailFile($filepath, $lines = 1) {
     return trim(implode("", array_slice(file($filepath), -$lines)));

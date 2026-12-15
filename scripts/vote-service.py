@@ -795,9 +795,10 @@ private_key = argument
 
 logging.info("Private key: {}".format(private_key))
 
-# Write a pidfile so vote.php can stop exactly this process instead of
-# grepping ps output for it.
-pid_file = '/home/fpp/media/logs/brp-vote-service.pid'
+# Write a pidfile in the plugin root (this script lives in scripts/, and
+# vote.php looks for it there) - not in the rotated FPP log dir - so it can
+# stop exactly this process instead of grepping ps output.
+pid_file = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'brp-vote-service.pid')
 try:
     with open(pid_file, 'w') as f:
         f.write(str(os.getpid()))
