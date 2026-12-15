@@ -6,7 +6,9 @@
 	"homeURL": "https://github.com/bbarke/brp-fpp-voting",
 	"srcURL": "https://github.com/bbarke/brp-fpp-voting.git",
 	"bugURL": "https://github.com/bbarke/brp-fpp-voting/issues",
+	"iconURL": "https://raw.githubusercontent.com/bbarke/brp-fpp-voting/master/icon.png",
 	"allowUpdates": 1,
+	"releaseNotesStyle": "gitHistory",
 	"privacy": {
 		"summary": "Lets show viewers vote for the next song on a web page. Your song list, show status and voting settings go to the Barkers Random Projects voting server.",
 		"sends": [
@@ -35,7 +37,7 @@
 			},
 			{
 				"kind": "service",
-				"what": "runs a background voting service and, if you turn it on, a start-on-reboot cron job"
+				"what": "runs a background voting service and, if you turn it on, installs a start-on-reboot crontab job (removed again by fpp_uninstall.sh)"
 			},
 			{
 				"kind": "core-settings",

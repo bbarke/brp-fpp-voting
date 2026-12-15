@@ -8,3 +8,4 @@
 
 # Runtime logs
 *.log
+*.pid
