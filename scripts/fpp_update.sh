@@ -19,8 +19,8 @@ if ! dpkg -s python3-mutagen >/dev/null 2>&1; then
 fi
 
 if [ -n "$missing_packages" ]; then
-    sudo apt-get update
-    sudo apt-get install -y$missing_packages
+    apt-get update
+    apt-get install -y$missing_packages
 else
     echo "All required packages are already installed."
 fi
