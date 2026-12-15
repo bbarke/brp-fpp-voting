@@ -7,6 +7,44 @@
 	"srcURL": "https://github.com/bbarke/brp-fpp-voting.git",
 	"bugURL": "https://github.com/bbarke/brp-fpp-voting/issues",
 	"allowUpdates": 1,
+	"privacy": {
+		"summary": "Lets show viewers vote for the next song on a web page. Your song list, show status and voting settings go to the Barkers Random Projects voting server.",
+		"sends": [
+			{
+				"to": "barkersrandomprojects.com",
+				"what": "your song titles, show status, next show time and voting page settings",
+				"why": "so viewers can see the songs and vote on the voting website",
+				"alwaysOn": false
+			}
+		],
+		"collects": [
+			{
+				"what": "song names and how many votes each got",
+				"about": "visitors",
+				"keptDays": null,
+				"canDelete": true,
+				"where": "plugin settings page (clear stats); plugins/brp-fpp-voting/brp-vote.db"
+			}
+		],
+		"sensors": [],
+		"remoteAccess": "none",
+		"systemChanges": [
+			{
+				"kind": "download",
+				"what": "installs python3-requests, python3-crontab and python3-mutagen with apt"
+			},
+			{
+				"kind": "service",
+				"what": "runs a background voting service and, if you turn it on, a start-on-reboot cron job"
+			},
+			{
+				"kind": "core-settings",
+				"what": "tells FPP to insert the winning song after the current one using FPP's local API"
+			}
+		],
+		"closedCode": false,
+		"other": "Votes are not tied to any personal information. The Donate with PayPal button on the settings page opens paypal.com only when you click it."
+	},
 	"versions": [
 		{
 			"minFPPVersion": "3.5.7",
@@ -32,6 +70,17 @@
 		},
 		{
 			"minFPPVersion": "9.0",
+			"maxFPPVersion": "9.99",
+			"branch": "master",
+			"sha": "",
+			"dependencies": {
+				"plugins": [],
+				"packages": [],
+				"scripts": []
+			}
+		},
+		{
+			"minFPPVersion": "10.0",
 			"maxFPPVersion": "0",
 			"branch": "master",
 			"sha": "",
