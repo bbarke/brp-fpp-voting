@@ -882,6 +882,11 @@ def sqlite3_connection():
 
 argument = str(sys.argv[1])
 
+# FPP's settings file stores the private key wrapped in quotes, and startService() passes it
+# through verbatim, so the quotes can arrive as part of the argument. The server wants the bare
+# key - with them every request is a 400 - so strip them rather than fail silently.
+argument = argument.strip('"').strip("'")
+
 if argument == 'loadSettings':
     private_key = str(sys.argv[2])
     upload_settings()
