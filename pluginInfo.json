@@ -14,7 +14,7 @@
 		"sends": [
 			{
 				"to": "barkersrandomprojects.com",
-				"what": "your song titles, show status, next show time and voting page settings",
+				"what": "your song titles, show status, next show time, how much time is left on the song playing and voting page settings",
 				"why": "so viewers can see the songs and vote on the voting website",
 				"alwaysOn": false
 			}
