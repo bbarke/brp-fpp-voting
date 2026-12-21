@@ -16,7 +16,7 @@ from mutagen.easyid3 import EasyID3
 # urlBase = 'http://192.168.7.52:8092'
 urlBase = 'https://barkersrandomprojects.com/api'
 
-plugin_version = '22'
+plugin_version = '23'
 
 logging.basicConfig(level=logging.INFO, filename='/home/fpp/media/logs/vote.log', filemode='w', format='%(name)s - %(levelname)s - %(message)s')
 private_key = ''
@@ -45,6 +45,16 @@ last_seen_song_id = None
 # Status text chosen when voting closed, re-published while we wait out the
 # remainder of the current song.
 vote_closed_status = ''
+
+# How often the remaining time on the playing song is published. Voters count it down locally
+# between reports, so this only has to be frequent enough to stay honest.
+SONG_TIMER_UPLOAD_INTERVAL_SECONDS = 5
+# How long to leave song timers alone once the server has refused them, so a show talking to an
+# older brp-svc does not get one failed request every few seconds forever.
+SONG_TIMER_UNSUPPORTED_RETRY_SECONDS = 60
+last_song_timer_upload = 0
+last_song_timer_song_id = None
+song_timer_unsupported_until = 0
 
 # Item id handed to 'Insert Playlist After Current', kept so the song can still
 # be identified once it is on air -- see get_status().  loaded_song_count is how
@@ -351,6 +361,10 @@ def get_status():
         current_song = str(json['current_sequence'])
         current_song_id = json['current_playlist']['index']
         seconds_remaining = int(json['seconds_remaining'])
+        # How far into the item FPP is, so the voting page can show how full the song is rather than
+        # only what is left. Older FPP does not report it at all, which is fine: no duration means the
+        # page shows the number and no bar.
+        seconds_elapsed = json.get('seconds_elapsed')
         current_playlist = json['current_playlist']['playlist']
         current_playlist_count = int(json['current_playlist']['count'] or 0)
 
@@ -428,6 +442,9 @@ def get_status():
             upload_now_playing(uploaded_song_name, uploaded_song_id)
             uploaded_now_playing = True
 
+        # Published after the now playing update above, which is what the server matches it against.
+        upload_song_timer(current_song_id, seconds_remaining, seconds_elapsed)
+
         vote_close_seconds = get_vote_close_seconds()
 
         # Reset the once-per-song guard when FPP moves to a different item, and
@@ -460,6 +477,89 @@ def get_status():
 
     except Exception as e:
         logging.error("Problem getting status! " + str(e))
+
+def song_duration_seconds(seconds_remaining, seconds_elapsed):
+    """Total length of the item on air, or None when FPP does not say.
+
+    FPP reports how far into the item it is and how far there is to go; adding them is the length of
+    the item. Only worth reporting when both are real numbers - a duration of just the time left would
+    tell the voting page the song is already over, and no duration at all simply means no bar.
+    """
+    # int() rejects a missing field and a non-numeric one alike, which is exactly the case where
+    # FPP does not report how far into the item it is
+    try:
+        remaining = int(seconds_remaining)
+        elapsed = int(seconds_elapsed)
+    except (TypeError, ValueError):
+        return None
+
+    if remaining < 0 or elapsed < 0:
+        return None
+
+    duration = remaining + elapsed
+    return duration if duration > 0 else None
+
+
+def upload_song_timer(song_id, seconds_remaining, seconds_elapsed=None):
+    """Publish how much time is left on the song that is playing, for the voting page to count down.
+
+    Strictly additive in both directions. A plugin old enough not to have this function never calls the
+    endpoint, so its show simply has no timer and voters see no countdown. A server old enough not to
+    know the path answers 404, which is backed off from rather than retried every few seconds.
+
+    Never raises: the status loop drives voting and must not die because a countdown could not be sent.
+    """
+    global last_song_timer_upload
+    global last_song_timer_song_id
+    global song_timer_unsupported_until
+
+    now = time.time()
+    if now < song_timer_unsupported_until:
+        return
+
+    # Always publish on the first report for a song, so a countdown starts the moment one begins, then
+    # only every few seconds while the same song keeps playing.
+    if song_id == last_song_timer_song_id and now - last_song_timer_upload < SONG_TIMER_UPLOAD_INTERVAL_SECONDS:
+        return
+
+    try:
+        last_song_timer_upload = now
+        last_song_timer_song_id = song_id
+
+        duration_seconds = song_duration_seconds(seconds_remaining, seconds_elapsed)
+        payload = {
+            'privateKey': private_key,
+            'songId': str(song_id),
+            'secondsRemaining': int(seconds_remaining),
+            'durationSeconds': duration_seconds
+        }
+
+        url = urlBase + "/v0/vote/song-timer"
+        headers = {
+            'Content-Type': 'application/json'
+        }
+        # Short timeouts on purpose. This call is best effort and runs inside the status loop that
+        # closes the vote: a server that accepts connections and then hangs must not be allowed to
+        # stall the loop for the full (10, 10) the critical calls use, and a countdown that is a few
+        # seconds behind is worth far less than a show that stops voting.
+        response = requests.request("POST", url, headers=headers, data=json.dumps(payload), timeout=(2, 3))
+    except Exception as e:
+        # Nothing above or below here may matter more than the vote: a blip costs a few seconds of
+        # countdown accuracy and nothing else
+        logging.debug('Could not publish the song timer: {}'.format(e))
+        return
+
+    if response.status_code == 200:
+        logging.debug('Published song timer: {}'.format(json.dumps(payload)))
+        return
+
+    if response.status_code == 404:
+        song_timer_unsupported_until = time.time() + SONG_TIMER_UNSUPPORTED_RETRY_SECONDS
+        logging.info('The voting server does not accept song timers ({}), retrying in {} seconds'.format(
+            response.status_code, SONG_TIMER_UNSUPPORTED_RETRY_SECONDS))
+    else:
+        logging.debug('Could not publish the song timer, status {}: {}'.format(response.status_code, response.text))
+
 
 def get_vote_close_seconds():
     value = get_setting_from_cache('votingCloseSeconds')
